@@ -13,6 +13,9 @@ local IDEIAS = {
 	"Ilha voadora com casa",
 	"Chuva de meteoros",
 	"Um planeta só meu",
+	"Incursão",
+	"Recomeçar o universo",
+	"Uma dimensão nova",
 }
 
 function M.abrir_desejo(jogador)
@@ -29,11 +32,11 @@ function M.abrir_desejo(jogador)
 		"style[realizar;bgcolor=#c9a227;font=bold;font_size=*1.4]",
 		"button[0.5,3.3;10.3,1.4;realizar;REALIZAR]",
 		"button[11,3.3;4.5,1.4;desfazer;Desfazer]",
-		"label[0.5,5.4;" .. core.formspec_escape(core.colorize("#ffd45e", "Ideias")) .. "]",
+		"label[0.5,5.3;" .. core.formspec_escape(core.colorize("#ffd45e", "Ideias")) .. "]",
 	}
 	for i, ideia in ipairs(IDEIAS) do
 		local coluna, linha = (i - 1) % 3, math.floor((i - 1) / 3)
-		fs[#fs + 1] = ("button[%f,%f;4.9,1.3;ideia_%d;%s]"):format(0.5 + coluna * 5.05, 5.9 + linha * 1.45, i, ideia)
+		fs[#fs + 1] = ("button[%f,%f;4.9,1.1;ideia_%d;%s]"):format(0.5 + coluna * 5.05, 5.8 + linha * 1.18, i, ideia)
 	end
 	core.show_formspec(jogador:get_player_name(), TELA, table.concat(fs))
 end

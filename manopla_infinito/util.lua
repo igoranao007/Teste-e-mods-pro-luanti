@@ -193,6 +193,9 @@ function M.soltar(obj, velocidade)
 		if ent.old_y then
 			ent.old_y = obj:get_pos().y
 		end
+		if ent.ao_voltar then
+			ent:ao_voltar()
+		end
 	end
 	obj:set_acceleration(p.acel)
 	obj:set_velocity(velocidade or p.vel)
@@ -202,12 +205,22 @@ end
 -- Faz uma criatura controlada andar, com gravidade e pulo em degraus.
 function M.andar(obj, direcao, rapidez, dt, estado)
 	local vel = obj:get_velocity()
+	if obj:get_luaentity().voa then
+		if not direcao then
+			return vector.zero()
+		end
+		obj:set_yaw(core.dir_to_yaw(direcao))
+		return direcao * rapidez
+	end
 	local queda = vel.y - 9.81 * dt
 	if direcao then
 		local plano = math.sqrt(vel.x * vel.x + vel.z * vel.z)
 		estado.preso = plano < rapidez * 0.3 and (estado.preso or 0) + dt or 0
 		if estado.preso > 0.25 and math.abs(vel.y) < 0.5 then
-			queda, estado.preso = 5.2, 0
+			-- Só pula se for um degrau. Sem isso, as criaturas sobem umas nas outras.
+			local frente = obj:get_pos() + direcao * (obj:get_properties().collisionbox[4] + 0.5)
+			local def = core.registered_nodes[core.get_node(vector.offset(frente, 0, 0.5, 0)).name]
+			queda, estado.preso = def and def.walkable and 5.2 or queda, 0
 		end
 		local ent = obj:get_luaentity()
 		obj:set_yaw(core.dir_to_yaw(direcao) + (tonumber(ent.rotate) or 0))

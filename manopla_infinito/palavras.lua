@@ -97,6 +97,10 @@ function P.primeiro(nomes)
 end
 
 local CRIATURAS = {
+	{ palavras = { "golem de cristal", "golens de cristal" }, nomes = { "manopla_infinito:golem" } },
+	{ palavras = { "rastejante" }, nomes = { "manopla_infinito:rastejante" } },
+	{ palavras = { "medusa", "agua-viva", "agua viva" }, nomes = { "manopla_infinito:medusa" } },
+	{ palavras = { "saltitante" }, nomes = { "manopla_infinito:saltitante" } },
 	{ palavras = { "ovelha", "carneir" }, nomes = { "mobs_mc:sheep", "mobs_animal:sheep_white" } },
 	{ palavras = { "vaca", "boi " }, nomes = { "mobs_mc:cow", "mobs_animal:cow" } },
 	{ palavras = { "porco", "porqu" }, nomes = { "mobs_mc:pig", "mobs_animal:pumba" } },
@@ -112,15 +116,15 @@ local CRIATURAS = {
 	{ palavras = { "rato" }, nomes = { "mobs_animal:rat" } },
 	{ palavras = { "urso" }, nomes = { "mobs_mc:polar_bear", "mobs_animal:panda" } },
 	{ palavras = { "aldeao", "aldeoes" }, nomes = { "mobs_mc:villager" } },
-	{ palavras = { "golem", "golen" }, nomes = { "mobs_mc:iron_golem", "mobs_monster:stone_monster" } },
+	{ palavras = { "golem", "golen" }, nomes = { "mobs_mc:iron_golem", "mobs_monster:stone_monster", "manopla_infinito:golem" } },
 	{ palavras = { "dragao", "dragoes" }, nomes = { "mobs_mc:enderdragon" } },
 	{ palavras = { "zumbi" }, nomes = { "mobs_mc:zombie", "mobs_monster:dirt_monster" } },
 	{ palavras = { "esqueleto" }, nomes = { "mobs_mc:skeleton" } },
 	{ palavras = { "aranha" }, nomes = { "mobs_mc:spider", "mobs_monster:spider" } },
 	{ palavras = { "bruxa" }, nomes = { "mobs_mc:witch" } },
 	{ palavras = { "slime", "gosma" }, nomes = { "mobs_mc:slime_big" } },
-	{ palavras = { "monstro" }, nomes = { "mobs_mc:zombie", "mobs_monster:dirt_monster", "mobs_monster:stone_monster" } },
-	{ palavras = { "bicho", "anima" }, nomes = { "mobs_mc:pig", "mobs_animal:sheep_white" } },
+	{ palavras = { "monstro" }, nomes = { "mobs_mc:zombie", "mobs_monster:dirt_monster", "manopla_infinito:rastejante" } },
+	{ palavras = { "bicho", "anima" }, nomes = { "mobs_mc:pig", "mobs_animal:sheep_white", "manopla_infinito:saltitante" } },
 }
 
 local function achar(texto, lista, registrados)
@@ -136,6 +140,22 @@ local function achar(texto, lista, registrados)
 			end
 		end
 	end
+end
+
+-- Uma de cada espécie que existe neste jogo, menos as grandes demais.
+function P.todas_as_criaturas()
+	local lista = {}
+	for _, linha in ipairs(CRIATURAS) do
+		for _, nome in ipairs(linha.nomes) do
+			if core.registered_entities[nome] and nome ~= "mobs_mc:enderdragon" then
+				if table.indexof(lista, nome) < 0 then
+					lista[#lista + 1] = nome
+				end
+				break
+			end
+		end
+	end
+	return lista
 end
 
 function P.criatura(texto)

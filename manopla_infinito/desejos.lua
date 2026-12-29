@@ -46,7 +46,7 @@ local function construir(jogador, distancia, raio, fazer)
 end
 
 -- Cria a criatura num lugar com chão. Devolve o objeto.
-local function invocar(nome, pos)
+function M.invocar(nome, pos)
 	for dy = 4, -6, -1 do
 		local def = core.registered_nodes[core.get_node(vector.offset(pos, 0, dy - 1, 0)).name]
 		if def and def.walkable then
@@ -96,10 +96,65 @@ end, function(t, jogador)
 			algum = true
 		end
 	end
+	-- Os recomeços ficam em arquivo, então valem até depois de sair do jogo.
+	if not algum then
+		algum = M.recomeco.restaurar(nome)
+	end
 	if not algum then
 		return false, "Não há nada para desfazer."
 	end
 	return true, "O mundo está voltando a ser como era."
+end)
+
+-- FIM DO MUNDO
+local OCUPADO = "Calma! Um fim do mundo de cada vez."
+
+desejo("incursao", function(t)
+	return tem(t, "incurs", "doomsday", "fim do mundo", "apocalipse", "duas terras", "colisao de mundos")
+end, function(_, jogador)
+	if not M.finais.incursao(jogador) then
+		return false, OCUPADO
+	end
+	return true, "Outra Terra está vindo. Guardei uma cópia do mundo: escreva desfaz para voltar."
+end)
+
+desejo("recomeco", function(t)
+	return tem(t, "pucci", "padre", "jojo", "made in heaven", "reset", "reinici", "recomec")
+		or (tem(t, "aceler") and tem(t, "tempo", "universo"))
+end, function(_, jogador)
+	if not M.finais.recomeco(jogador) then
+		return false, OCUPADO
+	end
+	return true, "O universo vai recomeçar. Guardei uma cópia do mundo: escreva desfaz para voltar."
+end)
+
+-- DIMENSÃO
+desejo("voltar", function(t)
+	return tem(t, "volt", "sair", "me lev") and tem(t, "casa ", "dimens", "meu mundo", "mundo normal")
+end, function(_, jogador)
+	if not M.dimensao.voltar(jogador) then
+		return false, "Você já está no mundo normal."
+	end
+	return true, "De volta para casa."
+end)
+
+desejo("dimensao", function(t)
+	return tem(t, "dimens", "portal", "multiverso")
+end, function(_, jogador)
+	if M.dimensao.dentro(jogador:get_pos()) then
+		return false, "Você já está na Dimensão Astral. O portal de volta fica no centro dela."
+	end
+	local nome = jogador:get_player_name()
+	local lugar = na_frente(jogador, 5)
+	local fechar = M.dimensao.abrir_portal(vector.offset(lugar, 0, -0.5, 0), core.dir_to_yaw(lado(jogador)))
+	W.obra(nome, function() end).reverter = function()
+		fechar()
+		local j = core.get_player_by_name(nome)
+		if j then
+			M.dimensao.voltar(j)
+		end
+	end
+	return true, "Uma dimensão nova nasceu. Entre no portal!"
 end)
 
 -- PLANETA: um mundo novo no céu, com o jogador em cima.
@@ -351,7 +406,7 @@ end, function(t, jogador)
 	end
 	local n = math.min(P.quantos(t, 12), MAX_CRIATURAS)
 	espalhar(jogador, n, 5, function(pos)
-		local obj = invocar(criatura, pos)
+		local obj = M.invocar(criatura, pos)
 		if obj then
 			M.dominar(obj, jogador, 60)
 			core.after(60, M.virar_po, obj)
@@ -425,7 +480,7 @@ end, function(t, jogador)
 		end
 		local pequeno = tem(t, "minuscul", "miniatura")
 		espalhar(jogador, math.min(P.quantos(t, 1), 6), 9, function(pos)
-			local obj = invocar(criatura, pos)
+			local obj = M.invocar(criatura, pos)
 			if obj then
 				aumentar(obj, pequeno and 0.4 or 4)
 			end
@@ -449,13 +504,23 @@ end
 desejo("astro", function(t)
 	return tem(t, "lua ", "sol ") and tem(t, "gigant", "enorme", "grande", "vermelh")
 end, function(t, jogador)
+	-- Usa a lua e o sol do próprio jogo, só que maiores. Se o jogo não tem
+	-- imagem para eles (no Minetest Game são quadrados lisos), usa a do mod.
 	local cor = tem(t, "vermelh") and "^[multiply:#ff3020" or ""
+	local proprios = core.global_exists("mcl_weather") and cor == ""
+	local function maior(atual, imagem)
+		return {
+			visible = true,
+			scale = proprios and atual.scale * 5 or 9,
+			texture = not proprios and "manopla_infinito_" .. imagem .. ".png" .. cor or nil,
+		}
+	end
 	if tem(t, "lua ") then
-		F.ceu(jogador, { lua = { visible = true, scale = 9, texture = "manopla_infinito_lua.png" .. cor } })
+		F.ceu(jogador, { lua = maior(jogador:get_moon(), "lua"), sem_nuvens = true })
 		mudar_hora(jogador, 0.86)
 		return true, "Olhe para o céu: a lua está enorme."
 	end
-	F.ceu(jogador, { sol = { visible = true, scale = 8, texture = "manopla_infinito_sol.png" .. cor } })
+	F.ceu(jogador, { sol = maior(jogador:get_sun(), "sol"), sem_nuvens = true })
 	mudar_hora(jogador, 0.3)
 	return true, "Olhe para o céu: o sol está enorme."
 end)
@@ -510,7 +575,7 @@ end, function(t)
 		or tem(t, "tempestade") and "thunder"
 		or tem(t, "nev") and "snow"
 		or "rain"
-	_G.mcl_weather.change_weather(clima)
+	mcl_weather.change_weather(clima)
 	return true, "O clima mudou."
 end)
 
@@ -595,7 +660,7 @@ end, function(t, jogador)
 	end
 	local n = math.min(P.quantos(t, 1), MAX_CRIATURAS)
 	espalhar(jogador, n, 5, function(pos)
-		invocar(criatura, pos)
+		M.invocar(criatura, pos)
 	end)
 	return true, n == 1 and "Apareceu na sua frente." or "Apareceram " .. n .. " na sua frente."
 end)

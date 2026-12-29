@@ -107,6 +107,25 @@ function W.obra(nome, construir, ao_fim)
 	return obra
 end
 
+-- Roda uma tarefa longa aos poucos, fora do histórico.
+function W.rodar(fazer)
+	local inicio
+	local tarefa = {}
+	function tarefa.respirar()
+		if core.get_us_time() - inicio > TEMPO_POR_PASSO then
+			coroutine.yield()
+			inicio = core.get_us_time()
+		end
+	end
+	function tarefa.comecar()
+		inicio = core.get_us_time()
+	end
+	tarefa.rotina = coroutine.create(function()
+		fazer(tarefa)
+	end)
+	obras[#obras + 1] = tarefa
+end
+
 function W.desfazer(nome)
 	local obra = historico[nome] and table.remove(historico[nome])
 	if not obra then

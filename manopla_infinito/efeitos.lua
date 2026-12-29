@@ -36,7 +36,7 @@ end
 
 -- O VoxeLibre controla a física do jogador por conta própria.
 local function fisica(jogador, id, valores)
-	local fixa = core.global_exists("playerphysics") and _G.playerphysics
+	local fixa = core.global_exists("playerphysics") and playerphysics
 	if fixa then
 		for campo, valor in pairs(valores) do
 			fixa.add_physics_factor(jogador, campo, "manopla_infinito:" .. id, valor)
@@ -102,7 +102,7 @@ local function liso(cor)
 end
 
 if core.global_exists("mcl_weather") then
-	table.insert(_G.mcl_weather.skycolor.filters, function(jogador, dados)
+	table.insert(mcl_weather.skycolor.filters, function(jogador, dados)
 		local meus = ativos[jogador:get_player_name()]
 		local opcoes = meus and meus.ceu and meus.ceu.opcoes
 		if opcoes then
@@ -110,6 +110,7 @@ if core.global_exists("mcl_weather") then
 			dados.sun = opcoes.sol or dados.sun
 			dados.moon = opcoes.lua or dados.moon
 			dados.stars = opcoes.estrelas or dados.stars
+			dados.day_night_ratio = opcoes.luz or dados.day_night_ratio
 		end
 	end)
 end
@@ -118,6 +119,9 @@ function F.ceu(jogador, opcoes)
 	F.desligar(jogador:get_player_name(), "ceu")
 	local ceu, sol = jogador:get_sky(true), jogador:get_sun()
 	local lua, estrelas, nuvens = jogador:get_moon(), jogador:get_stars(), jogador:get_clouds()
+	if opcoes.sem_nuvens then
+		jogador:set_clouds({ density = 0 })
+	end
 	-- O VoxeLibre repinta o céu sozinho: lá quem pinta é o filtro mais abaixo.
 	if core.global_exists("mcl_weather") then
 		F.ligar(jogador, "ceu", {
@@ -126,10 +130,11 @@ function F.ceu(jogador, opcoes)
 				j:set_sun(sol)
 				j:set_moon(lua)
 				j:set_stars(estrelas)
-				_G.mcl_weather.skycolor.update_sky_color({ j })
+				j:set_clouds(nuvens)
+				mcl_weather.skycolor.update_sky_color({ j })
 			end,
 		})
-		_G.mcl_weather.skycolor.update_sky_color({ jogador })
+		mcl_weather.skycolor.update_sky_color({ jogador })
 		return
 	end
 	local function pintar(j)
@@ -145,6 +150,9 @@ function F.ceu(jogador, opcoes)
 		if opcoes.estrelas then
 			j:set_stars(opcoes.estrelas)
 		end
+		if opcoes.luz then
+			j:override_day_night_ratio(opcoes.luz)
+		end
 	end
 	pintar(jogador)
 	F.ligar(jogador, "ceu", {
@@ -154,6 +162,9 @@ function F.ceu(jogador, opcoes)
 			j:set_moon(lua)
 			j:set_stars(estrelas)
 			j:set_clouds(nuvens)
+			if opcoes.luz then
+				j:override_day_night_ratio(nil)
+			end
 		end,
 	})
 end

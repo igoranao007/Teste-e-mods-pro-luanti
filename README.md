@@ -22,14 +22,32 @@ Com as seis joias, escolha **DESEJO** no menu e escreva o que você quer. Alguns
 | Leve | `Quero 10 diamantes`, `Lua gigante`, `Quero que fique de noite`, `Céu roxo` |
 | Médio | `Quero um castelo`, `Exército de zumbis lutando por mim`, `Quero uma floresta`, `Quero um vulcão` |
 | Impossível | `Transforma tudo em ouro`, `Quero ser gigante`, `Ilha voadora com castelo`, `Chuva de meteoros` |
-| Extraordinário | `Cria um planeta só meu` |
+| Extraordinário | `Cria um planeta só meu`, `Faz uma incursão`, `Recomeça o universo`, `Cria uma dimensão nova` |
+
+**Incursão:** outra Terra cai em cima da nossa e o mundo renasce.
+**Recomeço:** o tempo acelera até o fim do universo, que nasce de novo quase igual: as criaturas voltam trocadas.
+
+- Os dois devolvem o terreno original, uns 50 blocos para cada lado. **Tudo que foi construído ali some, até baús.**
+- Antes, o mod guarda uma cópia num arquivo na pasta do mundo. Escreva `desfaz` para trazer tudo de volta, até depois de fechar o jogo.
+- As criaturas e os itens caídos no chão não voltam com o `desfaz`.
+
+**Dimensão Astral:** um portal leva para ilhas sem fim, com quatro criaturas novas.
+
+| Criatura | Como é |
+|---|---|
+| Golem de Cristal | Forte e lento. Ataca |
+| Rastejante do Vazio | Fraco e rápido. Ataca |
+| Medusa Astral | Flutua, mansa |
+| Saltitante | Pula e foge, manso |
+
+Para voltar, use o portal no centro da dimensão ou escreva `me leva para casa`.
 
 - Serve para qualquer bloco ou item do jogo, e para as criaturas mais conhecidas.
 - Dá para pedir várias coisas juntas: `quero ser gigante, um castelo e chuva de ovelhas`.
 - **Desfazer** (ou escrever `desfaz`) volta o último desejo. `Desfaz tudo` volta os últimos sete.
 - O mundo muda até 40 blocos em volta de você.
 - O jogo não tem inteligência artificial: ele procura palavras conhecidas. Se não entender, avisa no chat.
-- Depois de sair do jogo, não dá mais para desfazer. Baús e áreas protegidas nunca são alterados.
+- Depois de sair do jogo, só dá para desfazer a incursão e o recomeço. Fora esses dois, os desejos não mexem em baús. Áreas protegidas nunca são alteradas.
 
 | Combo | O que faz |
 |---|---|
@@ -59,4 +77,4 @@ Alguns celulares bloqueiam a pasta `Android/data`. A entrada "Luanti" do app Arq
 
 ### Sobre
 
-Mod de fã, sem ligação com a Marvel. As texturas, os modelos e os sons são originais, gerados por `ferramentas/gerar_arte.py`.
+Mod de fã, sem ligação com a Marvel. As texturas, os modelos e os sons são originais, gerados pelos scripts da pasta `ferramentas`.

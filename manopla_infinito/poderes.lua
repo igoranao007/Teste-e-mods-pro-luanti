@@ -249,7 +249,7 @@ local function inimigo_mais_perto(obj)
 	return melhor
 end
 
-local function animar(obj, estado, nome)
+function M.animar(obj, estado, nome)
 	if estado.anim == nome then
 		return
 	end
@@ -279,18 +279,18 @@ local function lutar_por(nome)
 		rumo.y = 0
 		local dist = rumo:length()
 		if dist > (estado.alvo and 1.8 or 4) then
-			animar(obj, estado, "walk")
+			M.animar(obj, estado, "walk")
 			return M.andar(obj, rumo / dist, 4.5, dt, estado)
 		end
 		if estado.alvo then
-			animar(obj, estado, "punch")
+			M.animar(obj, estado, "punch")
 			if estado.golpe <= 0 then
 				estado.golpe = 0.8
 				M.ferir(estado.alvo, obj, 5)
 				M.explosao_de_luz(destino, "#ffd21f", 8, 2)
 			end
 		else
-			animar(obj, estado, "stand")
+			M.animar(obj, estado, "stand")
 		end
 		return M.andar(obj, nil, 0, dt, estado)
 	end
@@ -417,34 +417,8 @@ M.joias.alma = {
 
 -- ESTALO: metade das criaturas em volta vira pó, uma por uma. Nunca atinge jogadores.
 local function clarao(nome)
-	local jogador = core.get_player_by_name(nome)
-	if not jogador then
-		return
-	end
-	local function imagem(opacidade)
-		return "manopla_infinito_branco.png^[opacity:" .. opacidade
-	end
-	local id = jogador:hud_add({
-		type = "image",
-		position = { x = 0.5, y = 0.5 },
-		scale = { x = -100, y = -100 },
-		text = imagem(255),
-		z_index = 900,
-	})
-	local passos = 8
-	for i = 1, passos do
-		core.after(0.1 + i * 0.07, function()
-			local j = core.get_player_by_name(nome)
-			if not j then
-				return
-			end
-			if i == passos then
-				j:hud_remove(id)
-			else
-				j:hud_change(id, "text", imagem(math.floor(255 * (1 - i / passos))))
-			end
-		end)
-	end
+	local apagar = M.tela_branca(nome)
+	core.after(0.1, apagar, 0.56)
 end
 
 function M.virar_po(obj)
