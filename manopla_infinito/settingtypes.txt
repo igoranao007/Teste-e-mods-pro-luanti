@@ -1,0 +1,2 @@
+# Se ligado, a explosão da Joia do Poder também quebra blocos.
+manopla_infinito_quebrar_blocos (Joia do Poder quebra blocos) bool false
