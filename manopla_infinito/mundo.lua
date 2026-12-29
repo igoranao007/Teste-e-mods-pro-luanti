@@ -54,6 +54,7 @@ function W.obra(nome, construir, ao_fim)
 			obra.antes[chave] = no
 			obra.ordem[#obra.ordem + 1] = pos
 		end
+		obra.tem_lava = obra.tem_lava or core.get_item_group(bloco, "lava") > 0
 		core.set_node(pos, { name = bloco, param2 = param2 })
 	end
 
@@ -126,6 +127,27 @@ function W.rodar(fazer)
 	obras[#obras + 1] = tarefa
 end
 
+-- Lava acende fogo em volta. Esse fogo não é da obra, mas precisa sumir com ela.
+local function apagar_fogo(obra)
+	if not obra.tem_lava then
+		return
+	end
+	local a, b = vector.copy(obra.ordem[1]), vector.copy(obra.ordem[1])
+	for _, pos in ipairs(obra.ordem) do
+		a, b = vector.combine(a, pos, math.min), vector.combine(b, pos, math.max)
+	end
+	a, b = vector.offset(a, -4, -4, -4), vector.offset(b, 4, 6, 4)
+	-- Uma área muito grande passaria do limite da busca: vai fatia por fatia.
+	for y = a.y, b.y do
+		local fatia = core.find_nodes_in_area(vector.new(a.x, y, a.z), vector.new(b.x, y, b.z), { "group:fire" })
+		for _, pos in ipairs(fatia) do
+			if not obra.antes[core.hash_node_position(pos)] then
+				core.remove_node(pos)
+			end
+		end
+	end
+end
+
 function W.desfazer(nome)
 	local obra = historico[nome] and table.remove(historico[nome])
 	if not obra then
@@ -148,6 +170,7 @@ function W.desfazer(nome)
 					inicio = core.get_us_time()
 				end
 			end
+			apagar_fogo(obra)
 		end),
 	}
 	return true
