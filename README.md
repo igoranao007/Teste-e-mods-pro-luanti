@@ -18,9 +18,11 @@ Precisa do Luanti 5.10 ou mais novo. Testado no 5.18.1 com Minetest Game e VoxeL
 ### Instalar no Android
 
 1. Baixe o `manopla_infinito.zip` e extraia no celular.
-2. Abra o app **Arquivos** do Android, toque no menu ☰ e escolha **Luanti**.
-3. Copie a pasta `manopla_infinito` para dentro da pasta `mods`.
-4. No Luanti, selecione o mundo, toque em **Selecionar Mods**, ative a Manopla do Infinito e jogue.
+2. No gerenciador de arquivos, copie a pasta `manopla_infinito` (a que tem o `init.lua` dentro) para:
+   `Armazenamento interno/Android/data/net.minetest.minetest/files/Minetest/mods`
+3. No Luanti, selecione o mundo, toque em **Selecionar Mods**, ative a Manopla do Infinito e jogue.
+
+Alguns celulares bloqueiam a pasta `Android/data`. A entrada "Luanti" do app Arquivos do Android serve só para ler, não para copiar mods.
 
 ### Usar
 
