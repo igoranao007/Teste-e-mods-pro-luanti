@@ -17,11 +17,11 @@ local function completa(pilha)
 end
 
 local function definir_poder(id)
-	return id == "estalo" and M.estalo or M.joias[id] or M.combos[id]
+	return M.especiais[id] or M.joias[id] or M.combos[id]
 end
 
 local function tem_poder(pilha, id)
-	if id == "estalo" then
+	if M.especiais[id] then
 		return completa(pilha)
 	end
 	local combo = M.combos[id]
@@ -42,7 +42,7 @@ local function atualizar(pilha)
 			quantas = quantas + 1
 			imagem = imagem .. "^manopla_infinito_encaixe_" .. id .. ".png"
 			local em_combo = combo and (combo.joias[1] == id or combo.joias[2] == id)
-			if ativa == id or ativa == "estalo" or em_combo then
+			if ativa == id or M.especiais[ativa] or em_combo then
 				imagem = imagem .. "^manopla_infinito_aura_" .. id .. ".png"
 			end
 		end
@@ -185,10 +185,13 @@ local function abrir_menu(jogador)
 		fs[#fs + 1] = ("tooltip[%s;%s]"):format(id, core.formspec_escape(combo.resumo))
 	end
 	if completa(pilha) then
-		fs[#fs + 1] = "style[estalo;bgcolor=#c9a227;textcolor=#ffffff;font=bold;font_size=*1.4]"
-		fs[#fs + 1] = "button[0.5,8.6;15,1.5;estalo;" .. (ativa == "estalo" and "ESTALO (EM USO)" or "ESTALO") .. "]"
+		fs[#fs + 1] = "style[estalo,desejo;bgcolor=#c9a227;textcolor=#ffffff;font=bold;font_size=*1.4]"
+		for i, id in ipairs({ "estalo", "desejo" }) do
+			local texto = M.especiais[id].nome .. (ativa == id and " (EM USO)" or "")
+			fs[#fs + 1] = ("button[%f,8.6;7.4,1.5;%s;%s]"):format(0.5 + (i - 1) * 7.6, id, texto)
+		end
 	else
-		fs[#fs + 1] = "label[0.5,9.3;Junte as seis joias para liberar o estalo.]"
+		fs[#fs + 1] = "label[0.5,9.3;Junte as seis joias para liberar o estalo e os desejos.]"
 	end
 	core.show_formspec(jogador:get_player_name(), MENU, table.concat(fs))
 end
@@ -201,7 +204,7 @@ core.register_on_player_receive_fields(function(jogador, formname, campos)
 	if pilha:get_name() ~= ITEM then
 		return true
 	end
-	local id = campos.estalo and "estalo"
+	local id = campos.estalo and "estalo" or campos.desejo and "desejo"
 	for _, lista in ipairs({ M.ordem, M.ordem_combos }) do
 		for _, nome in ipairs(lista) do
 			id = campos[nome] and nome or id
@@ -233,8 +236,17 @@ core.register_on_player_receive_fields(function(jogador, formname, campos)
 	jogador:set_wielded_item(pilha)
 	M.avisar(jogador, core.colorize(poder.cor, poder.nome) .. ": " .. poder.resumo)
 	core.close_formspec(jogador:get_player_name(), MENU)
+	if id == "desejo" then
+		M.abrir_desejo(jogador)
+	end
 	return true
 end)
+
+-- Só deseja quem está com a manopla completa na mão.
+function M.pode_desejar(jogador)
+	local pilha = jogador:get_wielded_item()
+	return pilha:get_name() == ITEM and completa(pilha)
+end
 
 local function segundo_botao(pilha, jogador, apontado)
 	if not jogador or not jogador:is_player() then

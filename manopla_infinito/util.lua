@@ -189,6 +189,10 @@ function M.soltar(obj, velocidade)
 	local ent = obj:get_luaentity()
 	if ent then
 		ent.on_step = p.on_step
+		-- Sem isso, o jogo cobra dano pela queda que ela fez carregada.
+		if ent.old_y then
+			ent.old_y = obj:get_pos().y
+		end
 	end
 	obj:set_acceleration(p.acel)
 	obj:set_velocity(velocidade or p.vel)

@@ -13,6 +13,24 @@ Mods feito por luanti
 | Alma (laranja) | Puxa a vida das criaturas próximas e cura você |
 | **As seis juntas** | **Estalo:** metade das criaturas em volta vira pó. Custa 4 de vida |
 
+### Desejos
+
+Com as seis joias, escolha **DESEJO** no menu e escreva o que você quer. Alguns exemplos:
+
+| Nível | Exemplos |
+|---|---|
+| Leve | `Quero 10 diamantes`, `Lua gigante`, `Quero que fique de noite`, `Céu roxo` |
+| Médio | `Quero um castelo`, `Exército de zumbis lutando por mim`, `Quero uma floresta`, `Quero um vulcão` |
+| Impossível | `Transforma tudo em ouro`, `Quero ser gigante`, `Ilha voadora com castelo`, `Chuva de meteoros` |
+| Extraordinário | `Cria um planeta só meu` |
+
+- Serve para qualquer bloco ou item do jogo, e para as criaturas mais conhecidas.
+- Dá para pedir várias coisas juntas: `quero ser gigante, um castelo e chuva de ovelhas`.
+- **Desfazer** (ou escrever `desfaz`) volta o último desejo. `Desfaz tudo` volta os últimos sete.
+- O mundo muda até 40 blocos em volta de você.
+- O jogo não tem inteligência artificial: ele procura palavras conhecidas. Se não entender, avisa no chat.
+- Depois de sair do jogo, não dá mais para desfazer. Baús e áreas protegidas nunca são alterados.
+
 | Combo | O que faz |
 |---|---|
 | Poder + Tempo | **Raios Parados:** dispare com o tempo parado e tudo explode quando ele voltar |

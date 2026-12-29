@@ -296,6 +296,30 @@ local function lutar_por(nome)
 	end
 end
 
+-- Faz a criatura lutar pelo jogador durante um tempo.
+function M.dominar(alvo, jogador, segundos)
+	local nome = jogador:get_player_name()
+	M.paralisar(alvo, segundos, {
+		controlador = lutar_por(nome),
+		ao_soltar = function(obj)
+			M.aliados[obj] = nil
+		end,
+	})
+	M.aliados[alvo] = nome
+	local topo = alvo:get_properties().collisionbox[5]
+	core.add_particlespawner({
+		amount = segundos * 12,
+		time = segundos,
+		attached = alvo,
+		pos = { min = vector.new(-0.4, topo + 0.2, -0.4), max = vector.new(0.4, topo + 0.6, 0.4) },
+		vel = { min = vector.new(-0.2, 0.2, -0.2), max = vector.new(0.2, 0.7, 0.2) },
+		exptime = 0.7,
+		size = { min = 1.5, max = 3 },
+		texture = "manopla_infinito_brilho.png^[multiply:#ffd21f",
+		glow = 14,
+	})
+end
+
 M.joias.mente = {
 	nome = "Joia da Mente",
 	cor = "#ffd21f",
@@ -307,26 +331,7 @@ M.joias.mente = {
 			M.avisar(jogador, "Mire numa criatura.")
 			return false
 		end
-		local nome = jogador:get_player_name()
-		M.paralisar(alvo, DURACAO_MENTE, {
-			controlador = lutar_por(nome),
-			ao_soltar = function(obj)
-				M.aliados[obj] = nil
-			end,
-		})
-		M.aliados[alvo] = nome
-		local topo = alvo:get_properties().collisionbox[5]
-		core.add_particlespawner({
-			amount = DURACAO_MENTE * 12,
-			time = DURACAO_MENTE,
-			attached = alvo,
-			pos = { min = vector.new(-0.4, topo + 0.2, -0.4), max = vector.new(0.4, topo + 0.6, 0.4) },
-			vel = { min = vector.new(-0.2, 0.2, -0.2), max = vector.new(0.2, 0.7, 0.2) },
-			exptime = 0.7,
-			size = { min = 1.5, max = 3 },
-			texture = "manopla_infinito_brilho.png^[multiply:#ffd21f",
-			glow = 14,
-		})
+		M.dominar(alvo, jogador, DURACAO_MENTE)
 		M.raio(M.mao(jogador), ponto, "#ffd21f")
 		M.som("mente", ponto)
 		M.avisar(jogador, "Essa criatura agora luta por você.")
@@ -442,7 +447,7 @@ local function clarao(nome)
 	end
 end
 
-local function virar_po(obj)
+function M.virar_po(obj)
 	if not obj:is_valid() then
 		return
 	end
@@ -487,7 +492,7 @@ M.estalo = {
 		local metade = math.ceil(#alvos / 2)
 		for i = 1, metade do
 			M.paralisar(alvos[i], 6)
-			core.after(1 + 2.2 * (i - 1) / metade, virar_po, alvos[i])
+			core.after(1 + 2.2 * (i - 1) / metade, M.virar_po, alvos[i])
 		end
 		-- Usar todas as joias de uma vez machuca, mas nunca derrota você.
 		local vida = jogador:get_hp()
@@ -497,6 +502,21 @@ M.estalo = {
 		M.avisar(jogador, metade .. " de " .. #alvos .. " criatura(s) viraram pó.")
 		return true
 	end,
+}
+
+-- Poderes que precisam das seis joias.
+M.especiais = {
+	estalo = M.estalo,
+	desejo = {
+		nome = "DESEJO",
+		cor = "#ffd45e",
+		espera = 0,
+		resumo = "Escreva o que você quer, e o mundo obedece.",
+		usar = function(jogador)
+			M.abrir_desejo(jogador)
+			return false
+		end,
+	},
 }
 
 core.register_on_leaveplayer(function(jogador)

@@ -215,6 +215,19 @@ local function passear()
 	end
 end
 
+function M.virar_ovelha(obj, segundos)
+	M.soltar(obj)
+	local desfazer = M.disfarcar(obj, "ovelha")
+	M.paralisar(obj, segundos, {
+		controlador = passear(),
+		ao_soltar = function(o)
+			M.explosao_de_luz(o:get_pos(), "#ff9a4a", 25, 2)
+			desfazer()
+		end,
+	})
+	M.explosao_de_luz(obj:get_pos(), "#ff9a4a", 40, 3)
+end
+
 M.combos.realidade_mente = {
 	joias = { "realidade", "mente" },
 	nome = "Virar Ovelha",
@@ -229,16 +242,7 @@ M.combos.realidade_mente = {
 		end
 		M.raio(M.mao(jogador), ponto, "#ff9a4a")
 		for _, obj in ipairs(M.alvos_perto(alvo:get_pos(), 5, jogador, true)) do
-			M.soltar(obj)
-			local desfazer = M.disfarcar(obj, "ovelha")
-			M.paralisar(obj, 12, {
-				controlador = passear(),
-				ao_soltar = function(o)
-					M.explosao_de_luz(o:get_pos(), "#ff9a4a", 25, 2)
-					desfazer()
-				end,
-			})
-			M.explosao_de_luz(obj:get_pos(), "#ff9a4a", 40, 3)
+			M.virar_ovelha(obj, 12)
 		end
 		M.som("ovelha", ponto)
 		return true

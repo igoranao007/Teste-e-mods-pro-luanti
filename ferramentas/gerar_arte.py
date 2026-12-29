@@ -275,6 +275,31 @@ SR = 44100
 os.makedirs(os.path.join(MOD, "models"), exist_ok=True)
 
 
+# Lua e sol gigantes dos desejos
+yy, xx = np.mgrid[-1:1:128j, -1:1:128j]
+rr = np.hypot(xx, yy)
+rng_ceu = np.random.default_rng(7)
+luz = np.full((128, 128), 0.93)
+for _ in range(26):
+    cx, cy, cr = rng_ceu.uniform(-0.8, 0.8), rng_ceu.uniform(-0.8, 0.8), rng_ceu.uniform(0.05, 0.2)
+    dd = np.hypot(xx - cx, yy - cy) / cr
+    luz = np.where(dd < 1, luz * 0.86, np.where(dd < 1.2, np.minimum(luz * 1.07, 1), luz))
+borda = np.clip((0.93 - rr) * 40, 0, 1)
+for nome_ceu, base in (("lua", (232, 234, 245)), ("sol", (255, 226, 120))):
+    k = luz if nome_ceu == "lua" else 1.08 - 0.25 * rr ** 2
+    im = np.dstack([np.clip(c * k, 0, 255) for c in base] + [255 * borda]).astype(np.uint8)
+    Image.fromarray(im).save(os.path.join(MOD, "textures", PRE + nome_ceu + ".png"))
+
+# Meteoro: rocha escura com rachaduras de lava
+pontos = np.random.default_rng(3).uniform(0, 16, (9, 2))
+gy, gx = np.mgrid[0:16, 0:16] + 0.5
+dist = np.sort([np.minimum(abs(gx - a), 16 - abs(gx - a)) ** 2 + np.minimum(abs(gy - b), 16 - abs(gy - b)) ** 2 for a, b in pontos], axis=0) ** 0.5
+fenda = np.clip(1.4 - (dist[1] - dist[0]), 0, 1)[..., None]
+rocha = np.array([62, 44, 40]) * np.random.default_rng(4).uniform(0.75, 1.25, (16, 16, 1))
+im = rocha * (1 - fenda) + np.array([255, 150, 40]) * fenda
+Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(os.path.join(MOD, "textures", PRE + "meteoro.png"))
+
+
 def som(nome, onda):
     onda = np.clip(onda / np.abs(onda).max() * 0.8, -1, 1)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
@@ -350,6 +375,11 @@ t = tempo_(0.12)
 som("troca", 0.5 * np.sin(2 * np.pi * 1320 * t) * np.exp(-t * 40))
 t = tempo_(0.9)
 som("encaixe", sum(np.sin(2 * np.pi * f * t) * np.exp(-t * 5) * (t > d) for f, d in ((523, 0), (659, 0.08), (784, 0.16), (1047, 0.24))))
+# Desejo: acorde das seis joias subindo, com sinos no fim
+t = tempo_(2.6)
+s = sum(np.sin(2 * np.pi * f * t) * np.clip((t - i * 0.14) * 6, 0, 1) for i, f in enumerate((131, 196, 262, 330, 392, 523)))
+s = s * np.exp(-np.maximum(t - 1.1, 0) * 2.2) + 1.5 * sum(np.sin(2 * np.pi * f * t) * np.exp(-np.maximum(t - 1, 0) * 5) * (t > 1) for f in (1047, 1319, 1568))
+som("desejo", s * np.minimum(1, (2.6 - t) * 4))
 # Estalo: estalo seco, silêncio e um grave enorme com vento de pó
 t = tempo_(4.2)
 clique = (rng.normal(size=t.size) + np.sin(2 * np.pi * 1900 * t)) * np.exp(-t * 110)
