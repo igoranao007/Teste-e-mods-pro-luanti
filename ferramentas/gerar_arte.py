@@ -138,6 +138,15 @@ def pintar_joia(d, x, y, r, cor):
     return img
 
 
+# Aura: halo da joia em uso
+for nome, (x, y, rx, ry) in ENCAIXES.items():
+    py, px = np.mgrid[0:N, 0:N] + 0.5
+    d = np.hypot((px - x) / rx, (py - y) / ry)
+    aura = np.zeros((N, N, 4), "uint8")
+    aura[..., :3] = np.clip(np.array(CORES[nome]) * 0.6 + 120, 0, 255)
+    aura[..., 3] = np.where(d < 0.8, 90, np.clip(255 - (d - 0.8) * 235, 0, 255))
+    salvar(Image.fromarray(aura), "aura_" + nome)
+
 for nome, (x, y, rx, ry) in ENCAIXES.items():
     salvar(Image.fromarray(reduzir(pintar_joia(oval(x, y, rx, ry), x, y, min(rx, ry), CORES[nome]))), "encaixe_" + nome)
 
@@ -186,6 +195,71 @@ im, d = nova(16)
 d.rectangle((0, 0, 15, 15), fill=(255, 50, 60, 45), outline=(255, 90, 90, 95))
 salvar(im, "ilusao")
 
+# Buraco negro: disco escuro com anel de luz inclinado
+yy2, xx2 = (np.mgrid[0:128, 0:128] - 63.5) / 63.5
+r = np.hypot(xx2, yy2)
+u, w = xx2 * 0.95 + yy2 * 0.3, (-xx2 * 0.3 + yy2 * 0.95) / 0.3
+disco = np.exp(-((np.hypot(u, w) - 0.78) / 0.13) ** 2)
+halo = np.exp(-((r - 0.45) / 0.06) ** 2) + 0.35 * np.exp(-((r - 0.5) / 0.2) ** 2)
+luz = np.clip(halo * 0.9, 0, 1)
+frente = (w > 0) | (r > 0.43)
+luz = np.where(r < 0.41, 0, luz)
+luz = np.clip(np.maximum(luz, disco * frente), 0, 1)
+quente = np.clip(luz * 1.5 - 0.5, 0, 1)[..., None]
+cor = np.array((110, 80, 255)) * (1 - quente) + np.array((255, 235, 190)) * quente
+im = np.zeros((128, 128, 4), "uint8")
+im[..., :3] = cor * np.where(r < 0.42, luz, 1)[..., None]
+im[..., 3] = np.clip(np.maximum(luz * 255, (r < 0.42) * 255), 0, 255) * (r < 1)
+Image.fromarray(im).save(os.path.join(MOD, "textures", PRE + "buraco.png"))
+
+salvar(Image.new("RGBA", (16, 16), (255, 255, 255, 255)), "branco")
+im = Image.new("RGBA", (24, 24), (29, 26, 46, 240))
+ImageDraw.Draw(im).rectangle((0, 0, 23, 23), outline=(201, 162, 39, 255), width=2)
+salvar(im, "painel")
+
+# Modelos simples: caixas com uma textura em faixas
+def modelo(nome, caixas, cores):
+    """caixas: (x1, y1, z1, x2, y2, z2, giro em graus, índice da cor)."""
+    tam = 16
+    im = Image.new("RGBA", (tam * len(cores), tam))
+    for i, cor in enumerate(cores):
+        ruido = rng.integers(-12, 13, (tam, tam, 1))
+        px = np.clip(np.array(cor) + ruido, 0, 255).astype("uint8")
+        im.paste(Image.fromarray(px).convert("RGBA"), (i * tam, 0))
+    salvar(im, nome)
+    v, vt, faces = [], [], []
+    for i in range(len(cores)):
+        a, b = (i + 0.03) / len(cores), (i + 0.97) / len(cores)
+        vt += [(a, 0.03), (b, 0.03), (b, 0.97), (a, 0.97)]
+    for x1, y1, z1, x2, y2, z2, giro, c in caixas:
+        g, base = np.radians(giro), len(v)
+        cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
+        for x, y, z in ((x1, y1, z1), (x2, y1, z1), (x2, y2, z1), (x1, y2, z1), (x1, y1, z2), (x2, y1, z2), (x2, y2, z2), (x1, y2, z2)):
+            dx, dz = x - cx, z - cz
+            v.append((cx + dx * np.cos(g) - dz * np.sin(g), y, cz + dx * np.sin(g) + dz * np.cos(g)))
+        for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 4, 7, 3), (1, 2, 6, 5), (3, 7, 6, 2), (0, 1, 5, 4)):
+            faces.append(" ".join(f"{base + k + 1}/{c * 4 + j + 1}" for j, k in enumerate(f)))
+    with open(os.path.join(MOD, "models", PRE + nome + ".obj"), "w") as arq:
+        arq.writelines(f"v {x:.4f} {y:.4f} {z:.4f}\n" for x, y, z in v)
+        arq.writelines(f"vt {a:.4f} {b:.4f}\n" for a, b in vt)
+        arq.writelines(f"f {f}\n" for f in faces)
+
+
+LA, ROSTO, OLHO, PATA = (238, 236, 228), (226, 184, 160), (25, 22, 28), (190, 150, 128)
+modelo("ovelha", [
+    (-0.36, 0.42, -0.55, 0.36, 1.08, 0.45, 0, 0),
+    (-0.24, 0.78, 0.42, 0.24, 1.26, 0.86, 0, 1),
+    (-0.28, 1.12, 0.38, 0.28, 1.38, 0.74, 0, 0),
+    (-0.2, 1.0, 0.85, -0.08, 1.12, 0.885, 0, 2),
+    (0.08, 1.0, 0.85, 0.2, 1.12, 0.885, 0, 2),
+    (-0.3, 0, 0.18, -0.12, 0.45, 0.36, 0, 3), (0.12, 0, 0.18, 0.3, 0.45, 0.36, 0, 3),
+    (-0.3, 0, -0.46, -0.12, 0.45, -0.28, 0, 3), (0.12, 0, -0.46, 0.3, 0.45, -0.28, 0, 3),
+], [LA, ROSTO, OLHO, PATA])
+modelo("blocos", [
+    (-0.35, 0.0, -0.35, 0.35, 0.44, 0.35, 12, 0), (-0.27, 0.45, -0.38, 0.43, 0.89, 0.32, -20, 1),
+    (-0.42, 0.9, -0.3, 0.28, 1.34, 0.4, 32, 0), (-0.25, 1.35, -0.25, 0.25, 1.8, 0.25, -8, 2),
+], [(150, 40, 48), (190, 70, 60), (120, 26, 44)])
+
 # Tela verde do tempo parado
 salvar(Image.new("RGBA", (16, 16), (53, 224, 106, 45)), "tempo")
 
@@ -197,6 +271,8 @@ Image.fromarray(im).save(os.path.join(MOD, "textures", PRE + "brilho.png"))
 
 # Sons
 SR = 44100
+
+os.makedirs(os.path.join(MOD, "models"), exist_ok=True)
 
 
 def som(nome, onda):
@@ -211,11 +287,73 @@ def varredura(a, b, dur):
     return t, np.sin(2 * np.pi * np.cumsum(a * (b / a) ** (t / dur)) / SR)
 
 
-t, s = varredura(900, 60, 0.6)
-som("disparo", (s + 0.5 * rng.normal(size=t.size) * np.exp(-t * 9)) * np.exp(-t * 5))
-t, s = varredura(200, 1400, 0.5)
-som("teleporte", s * np.sin(np.pi * t / 0.5) * (1 + 0.5 * np.sin(2 * np.pi * 30 * t)))
-t = np.arange(int(SR * 1.6)) / SR
-clique = rng.normal(size=t.size) * np.exp(-t * 90)
-grave = np.sin(2 * np.pi * 48 * t) * np.exp(-np.maximum(t - 0.12, 0) * 3) * (t > 0.12)
-som("estalo", clique * 1.2 + grave)
+def tempo_(dur):
+    return np.arange(int(SR * dur)) / SR
+
+
+def ruido(t, corte):
+    """Ruído suave: quanto menor o corte, mais grave."""
+    n = max(1, int(SR / corte))
+    return np.convolve(rng.normal(size=t.size + n - 1), np.ones(n) / np.sqrt(n), "valid")
+
+
+def eco(x, atraso, ganho, vezes):
+    passo = int(SR * atraso)
+    out = np.concatenate([x, np.zeros(passo * vezes)])
+    for i in range(1, vezes + 1):
+        out[passo * i:passo * i + x.size] += x * ganho ** i
+    return out
+
+
+# Poder: explosão grave
+t, s = varredura(420, 38, 0.9)
+som("poder", s * np.exp(-t * 4) + 0.7 * ruido(t, 900) * np.exp(-t * 6))
+# Raio curto, sem explosão
+t, s = varredura(1500, 220, 0.3)
+som("raio", (s + 0.4 * np.sign(s)) * np.exp(-t * 9))
+# Espaço: portal que abre e estala
+t, s = varredura(110, 900, 0.55)
+som("espaco", eco((s + 0.6 * ruido(t, 2500)) * (t / 0.55) ** 2 * np.minimum(1, (0.55 - t) * 40), 0.09, 0.4, 3))
+# Realidade: sinos desafinados e ondulando
+t = tempo_(1.1)
+s = sum(np.sin(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * 5 * t)) * np.exp(-t * k) for f, k in ((523, 3), (740, 4), (988, 5), (1397, 6)))
+som("realidade", s)
+# Mente: coro que sobe por dentro da cabeça
+t = tempo_(1.2)
+s = sum(np.sin(2 * np.pi * (f + d) * t * (1 + 0.04 * t)) for f in (220, 277, 330) for d in (-1.5, 0, 1.8))
+som("mente", s * np.sin(np.pi * t / 1.2) * (1 + 0.4 * np.sin(2 * np.pi * 7 * t)))
+# Tempo: tique-taque que desacelera até parar
+t = tempo_(2.0)
+s = 0.35 * np.sin(2 * np.pi * np.cumsum(260 * np.exp(-t * 1.6) + 30) / SR) * np.exp(-t * 1.2)
+quando, passo = 0.0, 0.11
+while quando < 1.75:
+    i = int(quando * SR)
+    k = tempo_(0.04)
+    s[i:i + k.size] += (np.sin(2 * np.pi * 2400 * k) * np.exp(-k * 160))[: s.size - i]
+    quando, passo = quando + passo, passo * 1.38
+som("tempo", s)
+# Alma: sopro com vozes caindo
+t = tempo_(2.4)
+s = sum(np.sin(2 * np.pi * np.cumsum(f * (1 - 0.12 * t) * (1 + 0.02 * np.sin(2 * np.pi * 4.5 * t))) / SR) for f in (330, 392, 494))
+som("alma", (s + 0.8 * ruido(t, 1500)) * np.sin(np.pi * t / 2.4) ** 1.5)
+# Buraco negro: ronco grave crescente
+t = tempo_(5.8)
+s = np.sin(2 * np.pi * 41 * t) + 0.7 * np.sin(2 * np.pi * 61.5 * t + 2 * np.sin(2 * np.pi * 0.8 * t)) + 0.9 * ruido(t, 260)
+som("buraco", s * np.minimum(1, t / 0.6) * (0.5 + 0.5 * t / 5.8) * np.minimum(1, (5.8 - t) * 5))
+# Ovelha: "méé" sintetizado
+t = tempo_(0.9)
+fase = np.cumsum(330 + 14 * np.sin(2 * np.pi * 9 * t) - 40 * t) / SR
+s = sum(np.sin(2 * np.pi * fase * h) * g for h, g in ((1, 0.5), (2, 1), (3, 0.9), (4, 0.4), (6, 0.35)))
+som("ovelha", s * (1 + 0.5 * np.sin(2 * np.pi * 9 * t)) * np.minimum(1, t * 25) * np.minimum(1, (0.9 - t) * 6))
+# Trocar e encaixar joia
+t = tempo_(0.12)
+som("troca", 0.5 * np.sin(2 * np.pi * 1320 * t) * np.exp(-t * 40))
+t = tempo_(0.9)
+som("encaixe", sum(np.sin(2 * np.pi * f * t) * np.exp(-t * 5) * (t > d) for f, d in ((523, 0), (659, 0.08), (784, 0.16), (1047, 0.24))))
+# Estalo: estalo seco, silêncio e um grave enorme com vento de pó
+t = tempo_(4.2)
+clique = (rng.normal(size=t.size) + np.sin(2 * np.pi * 1900 * t)) * np.exp(-t * 110)
+depois = np.maximum(t - 0.28, 0)
+grave = np.sin(2 * np.pi * np.cumsum(34 + 50 * np.exp(-depois * 5)) / SR) * np.exp(-depois * 1.7) * (t > 0.28)
+vento = ruido(t, 1800) * np.clip((t - 0.9) / 0.8, 0, 1) * np.clip((4.2 - t) / 1.6, 0, 1)
+som("estalo", 0.9 * clique + 2.2 * grave + 0.35 * vento)

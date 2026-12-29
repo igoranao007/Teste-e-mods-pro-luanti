@@ -1,6 +1,9 @@
 -- Funções usadas por todos os poderes.
 local M = manopla_infinito
 
+-- Criaturas controladas pela Joia da Mente: [objeto] = nome do dono.
+M.aliados = {}
+
 function M.avisar(jogador, texto)
 	core.chat_send_player(jogador:get_player_name(), core.colorize("#ffd45e", "[Manopla] ") .. texto)
 end
@@ -38,7 +41,8 @@ function M.eh_alvo(obj, jogador)
 	if ent.health and ent.health <= 0 then
 		return false
 	end
-	return not (ent.tamed and ent.owner == jogador:get_player_name())
+	local nome = jogador:get_player_name()
+	return M.aliados[obj] ~= nome and not (ent.tamed and ent.owner == nome)
 end
 
 function M.alvos_perto(pos, raio, jogador, so_criaturas)
@@ -71,21 +75,22 @@ function M.mirar(jogador, alcance, so_blocos)
 	return fim, nil, nil
 end
 
-function M.ferir(obj, jogador, dano)
+-- Quem bate pode ser um jogador ou uma criatura aliada.
+function M.ferir(obj, atacante, dano)
 	if not obj:is_valid() then
 		return
 	end
-	local dir = vector.direction(jogador:get_pos(), obj:get_pos())
-	obj:punch(jogador, 1, { full_punch_interval = 1, damage_groups = { fleshy = dano } }, dir)
+	local dir = vector.direction(atacante:get_pos(), obj:get_pos())
+	obj:punch(atacante, 1, { full_punch_interval = 1, damage_groups = { fleshy = dano } }, dir)
 end
 
-function M.raio(de, ate, cor)
+function M.raio(de, ate, cor, duracao)
 	local dist = vector.distance(de, ate)
 	local dir = vector.direction(de, ate)
 	for i = 1, math.min(math.floor(dist * 3), 120) do
 		core.add_particle({
 			pos = de + dir * (i / 3),
-			expirationtime = 0.35,
+			expirationtime = duracao or 0.35,
 			size = 3,
 			texture = "manopla_infinito_brilho.png^[multiply:" .. cor,
 			glow = 14,
@@ -106,7 +111,31 @@ function M.explosao_de_luz(pos, cor, quantidade, forca)
 	})
 end
 
--- Paralisia: usada pelas joias do Tempo e da Mente.
+function M.vivo(obj)
+	if not obj:is_valid() then
+		return false
+	end
+	local ent = obj:get_luaentity()
+	return ent ~= nil and not (ent.health and ent.health <= 0)
+end
+
+-- Explosão que fere e joga as criaturas para longe.
+function M.explodir(jogador, ponto, dano, raio, cor)
+	M.explosao_de_luz(ponto, cor, 90, 6)
+	M.som("poder", ponto)
+	for _, obj in ipairs(M.alvos_perto(ponto, raio, jogador)) do
+		M.ferir(obj, jogador, dano)
+		if obj:is_player() then
+			obj:add_velocity(vector.direction(ponto, obj:get_pos()) * 6)
+		elseif M.vivo(obj) then
+			local fora = obj:get_pos() - ponto
+			fora.y = 0
+			M.lancar(obj, vector.normalize(fora) * 8 + vector.new(0, 6, 0))
+		end
+	end
+end
+
+-- Paralisia: base de quase todos os poderes.
 -- Troca o on_step só daquele objeto, e devolve o original ao soltar.
 local parados = {}
 
@@ -114,13 +143,21 @@ function M.esta_parado(obj)
 	return parados[obj] ~= nil
 end
 
-function M.paralisar(obj, segundos, controlador)
+-- opcoes.controlador(obj, dt): devolve a velocidade a cada passo, ou nil para soltar.
+-- opcoes.ao_soltar(obj): chamada quando a criatura volta a si.
+-- opcoes.imune: continua se mexendo mesmo com o tempo parado.
+function M.paralisar(obj, segundos, opcoes)
 	local ent = obj:get_luaentity()
 	if not ent then
 		return false
 	end
+	opcoes = opcoes or {}
 	local p = parados[obj]
-	if not p then
+	if p then
+		if p.ao_soltar then
+			p.ao_soltar(obj)
+		end
+	else
 		p = {
 			vel = obj:get_velocity(),
 			acel = obj:get_acceleration(),
@@ -129,10 +166,12 @@ function M.paralisar(obj, segundos, controlador)
 		}
 		parados[obj] = p
 		ent.on_step = function() end
-		obj:set_animation_frame_speed(0)
 	end
+	obj:set_animation_frame_speed(0)
 	p.ate = core.get_us_time() + segundos * 1e6
-	p.controlador = controlador
+	p.controlador = opcoes.controlador
+	p.ao_soltar = opcoes.ao_soltar
+	p.imune = opcoes.imune
 	obj:set_acceleration(vector.zero())
 	obj:set_velocity(vector.zero())
 	return true
@@ -144,6 +183,9 @@ function M.soltar(obj, velocidade)
 	if not p or not obj:is_valid() then
 		return
 	end
+	if p.ao_soltar then
+		p.ao_soltar(obj)
+	end
 	local ent = obj:get_luaentity()
 	if ent then
 		ent.on_step = p.on_step
@@ -153,35 +195,55 @@ function M.soltar(obj, velocidade)
 	obj:set_animation_frame_speed(p.quadros or 15)
 end
 
+-- Faz uma criatura controlada andar, com gravidade e pulo em degraus.
+function M.andar(obj, direcao, rapidez, dt, estado)
+	local vel = obj:get_velocity()
+	local queda = vel.y - 9.81 * dt
+	if direcao then
+		local plano = math.sqrt(vel.x * vel.x + vel.z * vel.z)
+		estado.preso = plano < rapidez * 0.3 and (estado.preso or 0) + dt or 0
+		if estado.preso > 0.25 and math.abs(vel.y) < 0.5 then
+			queda, estado.preso = 5.2, 0
+		end
+		local ent = obj:get_luaentity()
+		obj:set_yaw(core.dir_to_yaw(direcao) + (tonumber(ent.rotate) or 0))
+		return vector.new(direcao.x * rapidez, queda, direcao.z * rapidez)
+	end
+	return vector.new(0, queda, 0)
+end
+
 -- Arremessa: a criatura voa em arco por um instante antes de voltar a si.
 function M.lancar(obj, velocidade)
 	local atual = velocidade
-	local antes = core.get_us_time()
 	M.soltar(obj, velocidade)
-	local ok = M.paralisar(obj, 0.8, function()
-		local agora = core.get_us_time()
-		atual = vector.offset(atual, 0, -9.81 * (agora - antes) / 1e6, 0)
-		antes = agora
-		return atual
-	end)
+	local ok = M.paralisar(obj, 0.8, {
+		controlador = function(_, dt)
+			atual = vector.offset(atual, 0, -9.81 * dt, 0)
+			return atual
+		end,
+	})
 	if ok then
 		parados[obj].vel = velocidade * 0.3
 	end
 	obj:set_velocity(velocidade)
 end
 
-core.register_globalstep(function()
+core.register_globalstep(function(dt)
 	local agora = core.get_us_time()
 	for obj, p in pairs(parados) do
 		if not obj:is_valid() then
 			parados[obj] = nil
+		elseif p.controlador and not p.imune and M.tempo_parado_em(obj:get_pos()) then
+			-- O efeito espera o tempo voltar.
+			p.ate = p.ate + dt * 1e6
+			obj:set_velocity(vector.zero())
 		elseif agora >= p.ate then
 			M.soltar(obj)
 		else
-			local destino = p.controlador and p.controlador(obj)
+			local destino = p.controlador and p.controlador(obj, dt)
 			if p.controlador and not destino then
 				M.soltar(obj)
-			else
+			elseif obj:is_valid() then
 				obj:set_velocity(destino or vector.zero())
 			end
 		end

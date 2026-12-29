@@ -5,13 +5,19 @@ Mods feito por luanti
 
 | Joia | Poder |
 |---|---|
-| Poder (roxa) | Raio que explode |
-| Espaço (azul) | Teleporta para onde você está mirando |
-| Realidade (vermelha) | A parede vira ilusão por 8 segundos |
-| Mente (amarela) | Levanta uma criatura; use de novo para arremessar |
-| Tempo (verde) | Para tudo em volta por 8 segundos, menos você |
-| Alma (laranja) | Rouba vida das criaturas e cura você |
-| **As seis juntas** | **Estalo:** metade das criaturas em volta vira pó |
+| Poder (roxa) | Raio que explode e joga todos para longe |
+| Espaço (azul) | Num bloco: teleporta. Numa criatura: agarra no ar, e de novo arremessa |
+| Realidade (vermelha) | Numa parede: abre uma passagem por 8 segundos. Numa criatura: vira pilha de blocos |
+| Mente (amarela) | A criatura luta por você durante 20 segundos |
+| Tempo (verde) | Para tudo por 8 segundos, menos você. Use de novo para voltar 6 segundos no tempo |
+| Alma (laranja) | Puxa a vida das criaturas próximas e cura você |
+| **As seis juntas** | **Estalo:** metade das criaturas em volta vira pó. Custa 4 de vida |
+
+| Combo | O que faz |
+|---|---|
+| Poder + Tempo | **Raios Parados:** dispare com o tempo parado e tudo explode quando ele voltar |
+| Espaço + Mente | **Buraco Negro:** puxa todas as criaturas e depois explode |
+| Realidade + Mente | **Virar Ovelha:** os monstros viram ovelhas mansas por 12 segundos |
 
 Precisa do Luanti 5.10 ou mais novo. Testado no 5.18.1 com Minetest Game e VoxeLibre.
 
@@ -27,7 +33,12 @@ Alguns celulares bloqueiam a pasta `Android/data`. A entrada "Luanti" do app Arq
 ### Usar
 
 - **Toque curto** (ou botão esquerdo): usa o poder.
-- **Toque longo** (ou botão direito): abre o menu para encaixar e trocar joias.
+- **Toque longo** (ou botão direito): abre o menu para encaixar joias e escolher combos.
+- **Agachar + usar:** passa para a próxima joia, sem abrir o menu.
 - **Receita:** 6 barras de ouro em volta de 1 diamante, no formato da manopla (três em cima, uma de cada lado e uma embaixo).
 - As joias vêm de minérios brilhantes no subsolo: abaixo de y = 0 no VoxeLibre e de y = -100 no Minetest Game.
 - **Para testar rápido:** no modo criativo, digite `/manopla` no chat. Fora dele, digite antes `/grantme give`.
+
+### Sobre
+
+Mod de fã, sem ligação com a Marvel. As texturas, os modelos e os sons são originais, gerados por `ferramentas/gerar_arte.py`.

@@ -17,17 +17,34 @@ local function completa(pilha)
 end
 
 local function definir_poder(id)
-	return id == "estalo" and M.estalo or M.joias[id]
+	return id == "estalo" and M.estalo or M.joias[id] or M.combos[id]
 end
 
--- Redesenha a manopla com as joias que ela tem.
+local function tem_poder(pilha, id)
+	if id == "estalo" then
+		return completa(pilha)
+	end
+	local combo = M.combos[id]
+	if combo then
+		return tem_joia(pilha, combo.joias[1]) and tem_joia(pilha, combo.joias[2])
+	end
+	return M.joias[id] ~= nil and tem_joia(pilha, id)
+end
+
+-- Redesenha a manopla com as joias que ela tem. As joias em uso brilham.
 local function atualizar(pilha)
 	local meta = pilha:get_meta()
+	local ativa = meta:get_string("ativa")
+	local combo = M.combos[ativa]
 	local imagem, quantas = "manopla_infinito_manopla.png", 0
 	for _, id in ipairs(M.ordem) do
 		if tem_joia(pilha, id) then
 			quantas = quantas + 1
 			imagem = imagem .. "^manopla_infinito_encaixe_" .. id .. ".png"
+			local em_combo = combo and (combo.joias[1] == id or combo.joias[2] == id)
+			if ativa == id or ativa == "estalo" or em_combo then
+				imagem = imagem .. "^manopla_infinito_aura_" .. id .. ".png"
+			end
 		end
 	end
 	meta:set_string("inventory_image", imagem)
@@ -35,10 +52,14 @@ local function atualizar(pilha)
 	meta:set_string("description", "Manopla do Infinito\nJoias: " .. quantas .. " de 6")
 end
 
-local function encaixar(pilha, id)
-	pilha:get_meta():set_int("joia_" .. id, 1)
+local function ativar(pilha, id)
 	pilha:get_meta():set_string("ativa", id)
 	atualizar(pilha)
+end
+
+local function encaixar(pilha, id)
+	pilha:get_meta():set_int("joia_" .. id, 1)
+	ativar(pilha, id)
 end
 
 local function manopla_cheia()
@@ -46,7 +67,7 @@ local function manopla_cheia()
 	for _, id in ipairs(M.ordem) do
 		encaixar(pilha, id)
 	end
-	pilha:get_meta():set_string("ativa", "poder")
+	ativar(pilha, "poder")
 	return pilha
 end
 
@@ -58,9 +79,31 @@ local function falta(nome, id)
 	return math.max(0, (ate - core.get_us_time()) / 1e6)
 end
 
+function M.iniciar_recarga(nome, id, segundos)
+	recargas[nome] = recargas[nome] or {}
+	recargas[nome][id] = core.get_us_time() + segundos * 1e6
+end
+
+-- Agachar e usar passa para a próxima joia, sem abrir o menu.
+local function proxima_joia(pilha, jogador)
+	local ativa = pilha:get_meta():get_string("ativa")
+	local inicio = table.indexof(M.ordem, ativa)
+	for i = 1, #M.ordem do
+		local id = M.ordem[(math.max(inicio, 0) + i - 1) % #M.ordem + 1]
+		if tem_joia(pilha, id) then
+			ativar(pilha, id)
+			M.som("troca", jogador:get_pos())
+			return pilha
+		end
+	end
+end
+
 local function usar(pilha, jogador)
 	if not jogador or not jogador:is_player() then
 		return
+	end
+	if jogador:get_player_control().sneak then
+		return proxima_joia(pilha, jogador)
 	end
 	local nome = jogador:get_player_name()
 	local id = pilha:get_meta():get_string("ativa")
@@ -73,9 +116,28 @@ local function usar(pilha, jogador)
 		return
 	end
 	if poder.usar(jogador) then
-		recargas[nome] = recargas[nome] or {}
-		recargas[nome][id] = core.get_us_time() + poder.espera * 1e6
+		M.iniciar_recarga(nome, id, poder.espera)
 	end
+end
+
+-- Menu com botões grandes, pensado para a tela do celular.
+-- O texto é desenhado por cima do botão, ao lado das figuras.
+local function botao(fs, x, y, largura, altura, id, nome, estado, cor, imagens)
+	fs[#fs + 1] = ("button[%f,%f;%f,%f;%s;]"):format(x, y, largura, altura, id)
+	for i, imagem in ipairs(imagens) do
+		fs[#fs + 1] = ("image[%f,%f;1.1,1.1;%s]"):format(
+			x + 0.15 + (i - 1) * 0.7,
+			y + altura / 2 - 0.55,
+			core.formspec_escape(imagem)
+		)
+	end
+	local tx = x + 0.7 + #imagens * 0.7
+	fs[#fs + 1] = ("label[%f,%f;%s]"):format(tx, y + 0.62, core.formspec_escape(core.colorize(cor, nome)))
+	fs[#fs + 1] = ("label[%f,%f;%s]"):format(tx, y + 1.2, core.formspec_escape(core.colorize(cor, estado)))
+end
+
+local function figura(id, acesa)
+	return "manopla_infinito_joia_" .. id .. ".png" .. (acesa and "" or "^[multiply:#444444")
 end
 
 local function abrir_menu(jogador)
@@ -83,15 +145,17 @@ local function abrir_menu(jogador)
 	local inv = jogador:get_inventory()
 	local ativa = pilha:get_meta():get_string("ativa")
 	local fs = {
-		"formspec_version[6]size[12,9.6]",
-		"label[0.5,0.6;Manopla do Infinito]",
-		"button_exit[10.6,0.2;1.1,0.8;fechar;X]",
+		"formspec_version[6]size[16,10.6]",
+		"bgcolor[#1d1a2eee;neither]",
+		"background9[0,0;16,10.6;manopla_infinito_painel.png;false;6]",
+		"style_type[button;bgcolor=#4a4270]",
+		"style_type[label;font=bold;font_size=*1.4]",
+		"label[0.5,0.7;" .. core.colorize("#ffd45e", "Manopla do Infinito") .. "]",
+		"button_exit[14.2,0.2;1.4,1;fechar;X]",
+		"style_type[label;font=bold;font_size=*1.15]",
 	}
 	for i, id in ipairs(M.ordem) do
-		local joia = M.joias[id]
-		local x = 0.5 + ((i - 1) % 3) * 3.75
-		local y = 1.2 + math.floor((i - 1) / 3) * 3.4
-		local estado, cor = "Falta achar", "#777777"
+		local estado, cor = "Falta achar", "#9a94b8"
 		if ativa == id then
 			estado, cor = "EM USO", "#ffd45e"
 		elseif tem_joia(pilha, id) then
@@ -99,27 +163,32 @@ local function abrir_menu(jogador)
 		elseif inv:contains_item("main", "manopla_infinito:joia_" .. id) then
 			estado, cor = "Encaixar", "#7dff9a"
 		end
-		local imagem = "manopla_infinito_joia_" .. id .. ".png"
-		if estado == "Falta achar" then
-			imagem = imagem .. "^[multiply:#444444"
+		local x = 0.5 + ((i - 1) % 3) * 5.05
+		local y = 1.4 + math.floor((i - 1) / 3) * 2
+		local curto = M.joias[id].nome:gsub("^Joia d[oa] ", "")
+		botao(fs, x, y, 4.9, 1.8, id, curto, estado, cor, { figura(id, estado ~= "Falta achar") })
+		fs[#fs + 1] = ("tooltip[%s;%s]"):format(id, core.formspec_escape(M.joias[id].resumo))
+	end
+	fs[#fs + 1] = "label[0.5,5.8;" .. core.colorize("#ffd45e", "Combos") .. "]"
+	for i, id in ipairs(M.ordem_combos) do
+		local combo = M.combos[id]
+		local tem = tem_poder(pilha, id)
+		local estado, cor = "Faltam joias", "#9a94b8"
+		if ativa == id then
+			estado, cor = "EM USO", "#ffd45e"
+		elseif tem then
+			estado, cor = "Usar", "#ffffff"
 		end
-		fs[#fs + 1] = ("style[%s;textcolor=%s]"):format(id, cor)
-		fs[#fs + 1] = ("image[%f,%f;1.5,1.5;%s]"):format(x + 1, y, core.formspec_escape(imagem))
-		fs[#fs + 1] = ("button[%f,%f;3.5,1.5;%s;%s]"):format(
-			x,
-			y + 1.6,
-			id,
-			core.formspec_escape(joia.nome .. "\n" .. estado)
-		)
-		fs[#fs + 1] = ("tooltip[%s;%s]"):format(id, core.formspec_escape(joia.resumo))
+		local a, b = combo.joias[1], combo.joias[2]
+		local figuras = { figura(a, tem_joia(pilha, a)), figura(b, tem_joia(pilha, b)) }
+		botao(fs, 0.5 + (i - 1) * 5.05, 6.4, 4.9, 1.8, id, combo.nome, estado, cor, figuras)
+		fs[#fs + 1] = ("tooltip[%s;%s]"):format(id, core.formspec_escape(combo.resumo))
 	end
 	if completa(pilha) then
-		fs[#fs + 1] = "style[estalo;bgcolor=#c9a227;textcolor=#ffffff]"
-		fs[#fs + 1] = "button[0.5,8.1;11,1.1;estalo;"
-			.. (ativa == "estalo" and "ESTALO (EM USO)" or "ESTALO")
-			.. "]"
+		fs[#fs + 1] = "style[estalo;bgcolor=#c9a227;textcolor=#ffffff;font=bold;font_size=*1.4]"
+		fs[#fs + 1] = "button[0.5,8.6;15,1.5;estalo;" .. (ativa == "estalo" and "ESTALO (EM USO)" or "ESTALO") .. "]"
 	else
-		fs[#fs + 1] = "label[0.5,8.6;Junte as seis joias para liberar o estalo.]"
+		fs[#fs + 1] = "label[0.5,9.3;Junte as seis joias para liberar o estalo.]"
 	end
 	core.show_formspec(jogador:get_player_name(), MENU, table.concat(fs))
 end
@@ -132,22 +201,23 @@ core.register_on_player_receive_fields(function(jogador, formname, campos)
 	if pilha:get_name() ~= ITEM then
 		return true
 	end
-	local id
-	for _, nome in ipairs(M.ordem) do
-		if campos[nome] then
-			id = nome
+	local id = campos.estalo and "estalo"
+	for _, lista in ipairs({ M.ordem, M.ordem_combos }) do
+		for _, nome in ipairs(lista) do
+			id = campos[nome] and nome or id
 		end
-	end
-	if campos.estalo and completa(pilha) then
-		id = "estalo"
 	end
 	if not id then
 		return true
 	end
 
 	local poder = definir_poder(id)
-	if id == "estalo" or tem_joia(pilha, id) then
-		pilha:get_meta():set_string("ativa", id)
+	if tem_poder(pilha, id) then
+		ativar(pilha, id)
+		M.som("troca", jogador:get_pos())
+	elseif not M.joias[id] then
+		M.avisar(jogador, "Ainda faltam joias para usar " .. poder.nome .. ".")
+		return true
 	else
 		local tirada = jogador:get_inventory():remove_item("main", "manopla_infinito:joia_" .. id)
 		if tirada:is_empty() then
@@ -158,7 +228,7 @@ core.register_on_player_receive_fields(function(jogador, formname, campos)
 			return true
 		end
 		encaixar(pilha, id)
-		M.som("teleporte", jogador:get_pos())
+		M.som("encaixe", jogador:get_pos())
 	end
 	jogador:set_wielded_item(pilha)
 	M.avisar(jogador, core.colorize(poder.cor, poder.nome) .. ": " .. poder.resumo)
