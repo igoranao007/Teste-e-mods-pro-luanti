@@ -15,6 +15,13 @@ function M.olhos(jogador)
 	return pos
 end
 
+-- Ponto de onde saem os raios: a mão, um pouco à direita e abaixo dos olhos.
+function M.mao(jogador)
+	local dir = jogador:get_look_dir()
+	local direita = vector.new(dir.z, 0, -dir.x)
+	return M.olhos(jogador) + dir * 1.2 + direita * 0.5 + vector.new(0, -0.35, 0)
+end
+
 -- Diz se um objeto é uma criatura viva que a manopla pode atingir.
 -- Bichos domesticados pelo próprio jogador ficam protegidos.
 function M.eh_alvo(obj, jogador)
@@ -45,10 +52,11 @@ function M.alvos_perto(pos, raio, jogador, so_criaturas)
 end
 
 -- Olha em linha reta. Devolve o ponto final, a criatura e o bloco atingidos.
-function M.mirar(jogador, alcance)
+-- Com so_blocos, criaturas na frente não atrapalham a mira.
+function M.mirar(jogador, alcance, so_blocos)
 	local inicio = M.olhos(jogador)
 	local fim = inicio + jogador:get_look_dir() * alcance
-	for alvo in core.raycast(inicio, fim, true, false) do
+	for alvo in core.raycast(inicio, fim, not so_blocos, false) do
 		if alvo.type == "object" then
 			if M.eh_alvo(alvo.ref, jogador) then
 				return alvo.intersection_point, alvo.ref, nil
@@ -89,18 +97,22 @@ function M.explosao_de_luz(pos, cor, quantidade, forca)
 	core.add_particlespawner({
 		amount = quantidade,
 		time = 0.15,
-		pos = { min = pos - 0.4, max = pos + 0.4 },
+		pos = { min = vector.offset(pos, -0.4, -0.4, -0.4), max = vector.offset(pos, 0.4, 0.4, 0.4) },
 		vel = { min = vector.new(-forca, -forca, -forca), max = vector.new(forca, forca, forca) },
 		exptime = { min = 0.4, max = 1 },
-		size = { min = 2, max = 5 },
+		size = { min = 3, max = 8 },
 		texture = "manopla_infinito_brilho.png^[multiply:" .. cor,
 		glow = 14,
 	})
 end
 
 -- Paralisia: usada pelas joias do Tempo e da Mente.
--- Troca o on_step só daquela criatura, e devolve o original ao soltar.
+-- Troca o on_step só daquele objeto, e devolve o original ao soltar.
 local parados = {}
+
+function M.esta_parado(obj)
+	return parados[obj] ~= nil
+end
 
 function M.paralisar(obj, segundos, controlador)
 	local ent = obj:get_luaentity()
@@ -139,6 +151,23 @@ function M.soltar(obj, velocidade)
 	obj:set_acceleration(p.acel)
 	obj:set_velocity(velocidade or p.vel)
 	obj:set_animation_frame_speed(p.quadros or 15)
+end
+
+-- Arremessa: a criatura voa em arco por um instante antes de voltar a si.
+function M.lancar(obj, velocidade)
+	local atual = velocidade
+	local antes = core.get_us_time()
+	M.soltar(obj, velocidade)
+	local ok = M.paralisar(obj, 0.8, function()
+		local agora = core.get_us_time()
+		atual = vector.offset(atual, 0, -9.81 * (agora - antes) / 1e6, 0)
+		antes = agora
+		return atual
+	end)
+	if ok then
+		parados[obj].vel = velocidade * 0.3
+	end
+	obj:set_velocity(velocidade)
 end
 
 core.register_globalstep(function()

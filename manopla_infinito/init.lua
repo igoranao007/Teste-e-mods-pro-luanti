@@ -3,6 +3,7 @@ manopla_infinito = {}
 
 local pasta = core.get_modpath("manopla_infinito")
 dofile(pasta .. "/util.lua")
+dofile(pasta .. "/tempo.lua")
 dofile(pasta .. "/poderes.lua")
 dofile(pasta .. "/minerios.lua")
 dofile(pasta .. "/manopla.lua")

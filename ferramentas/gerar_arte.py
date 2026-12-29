@@ -186,6 +186,9 @@ im, d = nova(16)
 d.rectangle((0, 0, 15, 15), fill=(255, 50, 60, 45), outline=(255, 90, 90, 95))
 salvar(im, "ilusao")
 
+# Tela verde do tempo parado
+salvar(Image.new("RGBA", (16, 16), (53, 224, 106, 45)), "tempo")
+
 # Brilho redondo das partículas
 g = np.hypot(*(np.mgrid[0:16, 0:16] - 7.5)) / 7.5
 im = np.full((16, 16, 4), 255, "uint8")

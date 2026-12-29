@@ -24,8 +24,8 @@ M.joias.poder = {
 	resumo = "Dispara um raio que explode e fere tudo em volta.",
 	usar = function(jogador)
 		local ponto, alvo = M.mirar(jogador, 40)
-		M.raio(M.olhos(jogador), ponto, "#b44cff")
-		M.explosao_de_luz(ponto, "#b44cff", 60, 5)
+		M.raio(M.mao(jogador), ponto, "#b44cff")
+		M.explosao_de_luz(ponto, "#b44cff", 90, 6)
 		M.som("disparo", ponto)
 		if alvo then
 			M.ferir(alvo, jogador, 14)
@@ -63,7 +63,7 @@ M.joias.espaco = {
 	espera = 2,
 	resumo = "Teleporta você para o bloco que está mirando (até 60 blocos).",
 	usar = function(jogador)
-		local _, _, bloco = M.mirar(jogador, 60)
+		local _, _, bloco = M.mirar(jogador, 60, true)
 		local destino = bloco and achar_vaga(bloco.above)
 		if not destino then
 			M.avisar(jogador, "Mire num bloco com espaço livre para se teleportar.")
@@ -137,19 +137,25 @@ M.joias.realidade = {
 	espera = 5,
 	resumo = "Transforma a parede em ilusão por 8 segundos. Dá para atravessar!",
 	usar = function(jogador)
-		local ponto, _, bloco = M.mirar(jogador, 12)
+		local ponto, _, bloco = M.mirar(jogador, 12, true)
 		if not bloco then
 			M.avisar(jogador, "Mire numa parede ou no chão, de perto.")
 			return false
 		end
 		local nome = jogador:get_player_name()
 		local dir = jogador:get_look_dir()
+		-- Olhando quase reto, abre uma porta 3x3 na altura dos pés.
+		local pes = math.floor(jogador:get_pos().y + 0.6)
+		if math.abs(dir.y) < 0.5 and ponto.y > pes - 0.5 and ponto.y < pes + 2.5 then
+			ponto = vector.new(ponto.x, pes + 1, ponto.z)
+			dir = vector.normalize(vector.new(dir.x, 0, dir.z))
+		end
 		local mudou = 0
 		for passo = 0, 6 do
 			local centro = vector.round(ponto + dir * passo)
 			for p in M.cubo(centro, 1) do
 				local pode, no = pode_virar_ilusao(p, nome)
-				if pode and vector.distance(p, ponto + dir * passo) <= 1.6 then
+				if pode then
 					core.swap_node(p, { name = ILUSAO })
 					local meta = core.get_meta(p)
 					meta:set_string("original", no.name)
@@ -174,9 +180,12 @@ local agarrado = {}
 
 local function arremessar(jogador, obj)
 	local dir = jogador:get_look_dir()
-	M.soltar(obj, dir * 24 + vector.new(0, 4, 0))
 	M.explosao_de_luz(obj:get_pos(), "#ffd21f", 30, 3)
 	M.ferir(obj, jogador, 8)
+	-- O golpe pode ter derrotado a criatura.
+	if obj:is_valid() then
+		M.lancar(obj, dir * 24 + vector.new(0, 4, 0))
+	end
 	M.som("disparo", jogador:get_pos())
 end
 
@@ -207,31 +216,24 @@ M.joias.mente = {
 			local destino = M.olhos(dono) + dono:get_look_dir() * 5
 			return (destino - obj:get_pos()) * 6
 		end)
-		M.raio(M.olhos(jogador), ponto, "#ffd21f")
+		M.raio(M.mao(jogador), ponto, "#ffd21f")
 		M.som("teleporte", ponto)
 		return true
 	end,
 }
 
--- TEMPO: congela as criaturas em volta.
+-- TEMPO: para tudo em volta (veja tempo.lua).
 M.joias.tempo = {
 	nome = "Joia do Tempo",
 	cor = "#35e06a",
-	espera = 12,
-	resumo = "Congela no tempo todas as criaturas em volta por 8 segundos.",
+	espera = 20,
+	resumo = "Para o tempo por 8 segundos. Tudo em volta congela, menos você.",
 	usar = function(jogador)
 		local pos = jogador:get_pos()
-		local alvos = M.alvos_perto(pos, 20, jogador, true)
-		if #alvos == 0 then
-			M.avisar(jogador, "Não há criaturas por perto.")
-			return false
-		end
-		for _, obj in ipairs(alvos) do
-			M.paralisar(obj, 8)
-			M.explosao_de_luz(vector.offset(obj:get_pos(), 0, 0.5, 0), "#35e06a", 25, 1)
-		end
-		M.avisar(jogador, #alvos .. " criatura(s) parada(s) no tempo.")
+		M.parar_tempo(pos, jogador:get_player_name())
+		M.explosao_de_luz(vector.offset(pos, 0, 1, 0), "#35e06a", 120, 12)
 		M.som("teleporte", pos)
+		M.avisar(jogador, "O tempo parou!")
 		return true
 	end,
 }
@@ -284,7 +286,7 @@ M.estalo = {
 			core.add_particlespawner({
 				amount = 80,
 				time = 0.6,
-				pos = { min = obj:get_pos() - 0.5, max = vector.offset(obj:get_pos(), 0.5, 1.5, 0.5) },
+				pos = { min = vector.offset(obj:get_pos(), -0.5, -0.5, -0.5), max = vector.offset(obj:get_pos(), 0.5, 1.5, 0.5) },
 				vel = { min = vector.new(0.5, 0.3, -0.5), max = vector.new(2, 1.5, 0.5) },
 				exptime = { min = 1, max = 2.5 },
 				size = { min = 1, max = 3 },

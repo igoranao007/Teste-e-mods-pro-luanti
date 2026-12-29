@@ -185,7 +185,7 @@ core.register_tool(ITEM, {
 	description = "Manopla do Infinito\nJoias: 0 de 6",
 	short_description = "Manopla do Infinito",
 	inventory_image = "manopla_infinito_manopla.png",
-	wield_scale = { x = 1.4, y = 1.4, z = 2 },
+	wield_scale = { x = 1.1, y = 1.1, z = 0.6 },
 	groups = { tool = 1 },
 	-- No celular: toque curto usa o poder, toque longo abre o menu.
 	touch_interaction = "short_dig_long_place",
